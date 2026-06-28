@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Piano Lessons</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--card:#1a1a28;--border:#2a2a3a;
+  --text:#e8e8f0;--muted:#8888a0;--accent:#6c63ff;--accent2:#ff6b9d;
+  --success:#4ecdc4;--warn:#ffd93d;--danger:#ff6b6b;
+  --piano-white:#f0f0f0;--piano-black:#1a1a2e;--piano-highlight:#6c63ff;
+  --radius:12px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select{font-family:inherit;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 12px}
+
+.app{max-width:600px;margin:0 auto;padding-bottom:80px}
+
+/* Header */
+.header{padding:16px;text-align:center;background:linear-gradient(135deg,#1a1a2e,#16213e);border-bottom:1px solid var(--border)}
+.header h1{font-size:1.5rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header .subtitle{color:var(--muted);font-size:.85rem;margin-top:4px}
+.streak-badge{display:inline-flex;align-items:center;gap:4px;background:var(--card);padding:4px 12px;border-radius:20px;font-size:.8rem;margin-top:8px;border:1px solid var(--border)}
+.streak-badge .fire{font-size:1rem}
+
+/* Tab bar */
+.tab-bar{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);display:flex;z-index:100;padding-bottom:env(safe-area-inset-bottom)}
+.tab-bar button{flex:1;padding:8px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.65rem;color:var(--muted);transition:.2s}
+.tab-bar button.active{color:var(--accent)}
+.tab-bar button svg{width:22px;height:22px}
+
+/* Sections */
+.section{display:none;padding:16px}
+.section.active{display:block}
+.section-title{font-size:1.2rem;font-weight:700;margin-bottom:16px}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.card-title{font-weight:600;font-size:.95rem}
+.badge{padding:2px 8px;border-radius:10px;font-size:.7rem;font-weight:600}
+.badge-locked{background:#333;color:var(--muted)}
+.badge-current{background:var(--accent);color:#fff}
+.badge-done{background:var(--success);color:#000}
+
+/* Lessons */
+.lesson-item{display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface);border-radius:8px;margin-bottom:8px;cursor:pointer;border:1px solid var(--border);transition:.2s}
+.lesson-item:hover{border-color:var(--accent)}
+.lesson-item.locked{opacity:.5;cursor:default}
+.lesson-item.locked:hover{border-color:var(--border)}
+.lesson-num{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;flex-shrink:0}
+.lesson-num.done{background:var(--success);color:#000}
+.lesson-num.current{background:var(--accent);color:#fff}
+.lesson-num.locked{background:var(--border);color:var(--muted)}
+.lesson-info{flex:1;min-width:0}
+.lesson-info h4{font-size:.9rem;margin-bottom:2px}
+.lesson-info p{font-size:.75rem;color:var(--muted)}
+
+/* Piano keyboard */
+.piano-container{position:relative;margin:16px 0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.piano{display:flex;position:relative;height:160px;min-width:fit-content;margin:0 auto}
+.white-key{width:40px;height:160px;background:var(--piano-white);border:1px solid #ccc;border-radius:0 0 6px 6px;position:relative;z-index:1;transition:.15s;flex-shrink:0}
+.white-key.highlighted{background:var(--piano-highlight);border-color:var(--piano-highlight)}
+.white-key.root{background:var(--accent2);border-color:var(--accent2)}
+.white-key:active,.white-key.pressed{background:#ddd;transform:scaleY(.98);transform-origin:top}
+.white-key .key-label{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:.65rem;color:#666;font-weight:600}
+.white-key.highlighted .key-label,.white-key.root .key-label{color:#fff}
+.black-key{width:26px;height:100px;background:var(--piano-black);border-radius:0 0 4px 4px;position:absolute;z-index:2;transition:.15s}
+.black-key.highlighted{background:var(--piano-highlight)}
+.black-key:active,.black-key.pressed{background:#333;transform:scaleY(.97);transform-origin:top}
+
+/* Chord display */
+.chord-display{text-align:center;margin:12px 0}
+.chord-name{font-size:2rem;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.chord-notes{color:var(--muted);font-size:.85rem;margin-top:4px}
+.chord-type{font-size:.8rem;color:var(--muted);margin-top:2px}
+.chord-nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+.chord-btn{padding:8px 16px;border-radius:20px;font-size:.85rem;font-weight:600;border:2px solid var(--border);transition:.2s}
+.chord-btn.active{border-color:var(--accent);background:var(--accent);color:#fff}
+.chord-btn:hover{border-color:var(--accent)}
+
+/* Metronome */
+.metronome{text-align:center;padding:20px}
+.bpm-display{font-size:4rem;font-weight:700;font-variant-numeric:tabular-nums}
+.bpm-label{color:var(--muted);font-size:.85rem}
+.bpm-controls{display:flex;align-items:center;justify-content:center;gap:16px;margin:16px 0}
+.bpm-btn{width:44px;height:44px;border-radius:50%;background:var(--card);border:2px solid var(--border);font-size:1.2rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+.bpm-btn:active{background:var(--accent);border-color:var(--accent)}
+.metro-play{width:64px;height:64px;border-radius:50%;background:var(--accent);font-size:1.5rem;display:flex;align-items:center;justify-content:center;margin:16px auto;transition:.2s}
+.metro-play.playing{background:var(--danger)}
+.metro-beat{display:flex;gap:8px;justify-content:center;margin:12px 0}
+.beat-dot{width:16px;height:16px;border-radius:50%;background:var(--border);transition:.1s}
+.beat-dot.active{background:var(--accent);transform:scale(1.3)}
+.beat-dot.accent-beat{background:var(--warn);transform:scale(1.4)}
+.tempo-slider{width:80%;margin:8px auto;display:block;accent-color:var(--accent)}
+
+/* Songs */
+.song-card{display:flex;align-items:center;gap:12px;padding:12px;background:var(--surface);border-radius:8px;margin-bottom:8px;border:1px solid var(--border);cursor:pointer;transition:.2s}
+.song-card:hover{border-color:var(--accent)}
+.song-diff{width:8px;height:40px;border-radius:4px;flex-shrink:0}
+.song-diff.beginner{background:var(--success)}
+.song-diff.beginner-plus{background:var(--warn)}
+.song-diff.intermediate{background:#ff8c42}
+.song-diff.advanced{background:var(--danger)}
+.song-info{flex:1}
+.song-info h4{font-size:.9rem}
+.song-info .artist{font-size:.75rem;color:var(--muted)}
+.song-chords{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap}
+.song-chord-tag{font-size:.65rem;padding:1px 6px;border-radius:4px;background:var(--border);color:var(--muted)}
+.song-chord-tag.known{background:rgba(108,99,255,.2);color:var(--accent)}
+.song-status{font-size:1.2rem}
+.filter-bar{display:flex;gap:8px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px}
+.filter-btn{padding:6px 12px;border-radius:16px;font-size:.75rem;white-space:nowrap;border:1px solid var(--border);transition:.2s}
+.filter-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Practice log */
+.timer-display{font-size:3.5rem;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:20px 0}
+.timer-controls{display:flex;gap:12px;justify-content:center;margin:16px 0}
+.timer-btn{padding:12px 32px;border-radius:24px;font-size:1rem;font-weight:600;transition:.2s}
+.btn-start{background:var(--accent);color:#fff}
+.btn-stop{background:var(--danger);color:#fff}
+.btn-reset{background:var(--card);border:1px solid var(--border)}
+.stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center}
+.stat-value{font-size:1.5rem;font-weight:700;color:var(--accent)}
+.stat-label{font-size:.7rem;color:var(--muted);margin-top:2px}
+.log-entry{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--surface);border-radius:8px;margin-bottom:6px;font-size:.85rem}
+.log-date{color:var(--muted);font-size:.75rem}
+
+/* Kid mode */
+.kid-toggle{display:flex;background:var(--card);border-radius:24px;padding:4px;margin-bottom:16px;border:1px solid var(--border)}
+.kid-toggle button{flex:1;padding:8px;border-radius:20px;font-size:.85rem;font-weight:600;transition:.2s}
+.kid-toggle button.active{background:var(--accent);color:#fff}
+.animal-card{background:var(--card);border:2px solid var(--border);border-radius:16px;padding:20px;text-align:center;margin-bottom:12px;cursor:pointer;transition:.2s}
+.animal-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.animal-card.completed{border-color:var(--success)}
+.animal-emoji{font-size:3rem;margin-bottom:8px}
+.animal-name{font-size:1.1rem;font-weight:700}
+.animal-desc{font-size:.8rem;color:var(--muted);margin-top:4px}
+.stars{color:var(--warn);font-size:1.2rem;margin-top:8px}
+
+/* Lesson detail overlay */
+.overlay{position:fixed;inset:0;background:var(--bg);z-index:200;overflow-y:auto;display:none}
+.overlay.active{display:block}
+.overlay-header{position:sticky;top:0;background:var(--bg);padding:12px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);z-index:1}
+.overlay-header h2{font-size:1.1rem;flex:1}
+.back-btn{padding:8px;font-size:1.2rem}
+.overlay-content{padding:16px}
+.lesson-step{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.lesson-step h4{margin-bottom:8px;color:var(--accent)}
+.lesson-step p{font-size:.85rem;line-height:1.5;color:var(--muted)}
+.lesson-step .tip{background:rgba(108,99,255,.1);border-left:3px solid var(--accent);padding:8px 12px;border-radius:0 8px 8px 0;margin-top:8px;font-size:.8rem}
+.complete-btn{width:100%;padding:14px;border-radius:12px;font-size:1rem;font-weight:700;margin-top:16px;transition:.2s}
+.complete-btn.ready{background:var(--accent);color:#fff}
+.complete-btn.done{background:var(--success);color:#000}
+
+/* Progress ring */
+.progress-ring{margin:20px auto;display:block}
+.progress-ring-bg{fill:none;stroke:var(--border);stroke-width:8}
+.progress-ring-fill{fill:none;stroke:var(--accent);stroke-width:8;stroke-linecap:round;transition:stroke-dashoffset .5s}
+
+/* Song detail */
+.progression-display{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:16px 0}
+.prog-chord{padding:12px 20px;border-radius:12px;font-size:1.1rem;font-weight:700;background:var(--card);border:2px solid var(--border);cursor:pointer;transition:.2s}
+.prog-chord.active{border-color:var(--accent);background:rgba(108,99,255,.15)}
+.prog-chord.known-chord{border-color:var(--success)}
+.song-section{margin:12px 0}
+.song-section h4{font-size:.85rem;color:var(--muted);margin-bottom:8px}
+
+/* Responsive */
+@media(max-width:400px){
+  .white-key{width:34px;height:140px}
+  .black-key{width:22px;height:85px}
+  .bpm-display{font-size:3rem}
+  .timer-display{font-size:2.8rem}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <h1>🎹 Piano Lessons</h1>
+    <div class="subtitle">Chord-based learning for adults & kids</div>
+    <div class="streak-badge"><span class="fire">🔥</span> <span id="streakCount">0</span> day streak</div>
+  </header>
+
+  <!-- LEARN -->
+  <div id="sec-learn" class="section active">
+    <div class="section-title">Learn</div>
+    <div id="lessonList"></div>
+  </div>
+
+  <!-- CHORDS -->
+  <div id="sec-chords" class="section">
+    <div class="section-title">Chord Library</div>
+    <div class="chord-nav" id="chordNav"></div>
+    <div class="chord-display">
+      <div class="chord-name" id="chordName">C</div>
+      <div class="chord-notes" id="chordNotes">C E G</div>
+      <div class="chord-type" id="chordType">Major triad</div>
+    </div>
+    <div class="piano-container"><div class="piano" id="chordPiano"></div></div>
+  </div>
+
+  <!-- SONGS -->
+  <div id="sec-songs" class="section">
+    <div class="section-title">Songs</div>
+    <div class="filter-bar" id="songFilters"></div>
+    <div id="songList"></div>
+  </div>
+
+  <!-- PRACTICE -->
+  <div id="sec-practice" class="section">
+    <div class="section-title">Practice</div>
+    <div class="card">
+      <div class="timer-display" id="timerDisplay">00:00</div>
+      <div class="timer-controls">
+        <button class="timer-btn btn-start" id="timerStartBtn" onclick="toggleTimer()">Start</button>
+        <button class="timer-btn btn-reset" onclick="resetTimer()">Reset</button>
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-value" id="statToday">0</div><div class="stat-label">Min Today</div></div>
+      <div class="stat-card"><div class="stat-value" id="statTotal">0</div><div class="stat-label">Total Min</div></div>
+      <div class="stat-card"><div class="stat-value" id="statSongs">0</div><div class="stat-label">Songs</div></div>
+    </div>
+    <div class="metronome">
+      <div style="font-weight:600;margin-bottom:12px">Metronome</div>
+      <div class="bpm-display" id="bpmDisplay">100</div>
+      <div class="bpm-label">BPM</div>
+      <input type="range" class="tempo-slider" id="tempoSlider" min="40" max="220" value="100" oninput="setBpm(this.value)">
+      <div class="bpm-controls">
+        <button class="bpm-btn" onclick="setBpm(state.bpm-5)">-5</button>
+        <button class="bpm-btn" onclick="setBpm(state.bpm-1)">-1</button>
+        <button class="bpm-btn" onclick="setBpm(state.bpm+1)">+1</button>
+        <button class="bpm-btn" onclick="setBpm(state.bpm+5)">+5</button>
+      </div>
+      <div class="metro-beat" id="metroBeat"></div>
+      <button class="metro-play" id="metroPlayBtn" onclick="toggleMetronome()">▶</button>
+      <div style="margin-top:8px">
+        <label style="font-size:.8rem;color:var(--muted)">Beats: </label>
+        <select id="beatSelect" onchange="setBeats(this.value)" style="width:60px;padding:4px 8px;font-size:.85rem">
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4" selected>4</option>
+          <option value="6">6</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <div style="font-weight:600;margin-bottom:8px">Recent Sessions</div>
+      <div id="practiceLog"></div>
+    </div>
+  </div>
+
+  <!-- KIDS -->
+  <div id="sec-kids" class="section">
+    <div class="section-title">Kids Zone 🌟</div>
+    <div id="kidLessons"></div>
+  </div>
+</div>
+
+<!-- Lesson overlay -->
+<div class="overlay" id="lessonOverlay">
+  <div class="overlay-header">
+    <button class="back-btn" onclick="closeOverlay()">←</button>
+    <h2 id="overlayTitle"></h2>
+  </div>
+  <div class="overlay-content" id="overlayContent"></div>
+</div>
+
+<!-- Song detail overlay -->
+<div class="overlay" id="songOverlay">
+  <div class="overlay-header">
+    <button class="back-btn" onclick="closeSongOverlay()">←</button>
+    <h2 id="songOverlayTitle"></h2>
+  </div>
+  <div class="overlay-content" id="songOverlayContent"></div>
+</div>
+
+<!-- Tab bar -->
+<nav class="tab-bar">
+  <button class="active" onclick="switchTab('learn',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+    Learn
+  </button>
+  <button onclick="switchTab('chords',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2"/><line x1="6" y1="6" x2="6" y2="14"/><line x1="10" y1="6" x2="10" y2="14"/><line x1="14" y1="6" x2="14" y2="14"/><line x1="18" y1="6" x2="18" y2="14"/></svg>
+    Chords
+  </button>
+  <button onclick="switchTab('songs',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+    Songs
+  </button>
+  <button onclick="switchTab('practice',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    Practice
+  </button>
+  <button onclick="switchTab('kids',this)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+    Kids
+  </button>
+</nav>
+
+<script>
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const WHITE_NOTES = ['C','D','E','F','G','A','B'];
+const OCTAVES = [3,4,5];
+
+const CHORDS = {
+  'C':  {notes:['C','E','G'],type:'Major triad'},
+  'G':  {notes:['G','B','D'],type:'Major triad'},
+  'Am': {notes:['A','C','E'],type:'Minor triad'},
+  'F':  {notes:['F','A','C'],type:'Major triad'},
+  'Dm': {notes:['D','F','A'],type:'Minor triad'},
+  'Em': {notes:['E','G','B'],type:'Minor triad'},
+  'D':  {notes:['D','F#','A'],type:'Major triad'},
+  'E':  {notes:['E','G#','B'],type:'Major triad'},
+  'A':  {notes:['A','C#','E'],type:'Major triad'},
+  'Bb': {notes:['A#','D','F'],type:'Major triad'},
+  'Eb': {notes:['D#','G','A#'],type:'Major triad'},
+  'Fm': {notes:['F','G#','C'],type:'Minor triad'},
+  'Bbm':{notes:['A#','C#','F'],type:'Minor triad'},
+  'C7': {notes:['C','E','G','A#'],type:'Dominant 7th'},
+  'G7': {notes:['G','B','D','F'],type:'Dominant 7th'},
+  'Am7':{notes:['A','C','E','G'],type:'Minor 7th'},
+  'Dm7':{notes:['D','F','A','C'],type:'Minor 7th'},
+  'Fmaj7':{notes:['F','A','C','E'],type:'Major 7th'},
+};
+
+const LESSONS = [
+  {id:1,title:'Your First Chord: C Major',week:'Week 1',desc:'Three notes that sound like home',
+   chords:['C'],
+   steps:[
+     {title:'Find Middle C',text:'Look at the group of two black keys near the center of your keyboard. The white key just to the LEFT of them is Middle C. Press it — that\'s your anchor note.'},
+     {title:'Build the C Chord',text:'Place your thumb (1) on C, middle finger (3) on E (skip one white key), and pinky (5) on G (skip one more). Press all three together. That\'s C Major!'},
+     {title:'Practice the Shape',text:'Lift your hand completely, then place it back down into the chord shape. Repeat 10 times. You\'re training muscle memory — your hand should "know" this shape without looking.'},
+     {title:'Add Rhythm',text:'Play the chord on beats 1 and 3 (count "ONE two THREE four"). Keep a steady pulse. Try with the metronome at 70 BPM.'},
+     {title:'Left Hand Root',text:'With your LEFT hand, play a single low C note on beat 1 of each bar. Right hand plays the chord on beats 1 and 3. You\'re now playing with both hands!',tip:'Don\'t worry if your hands feel uncoordinated. This is completely normal. It gets easier within days.'},
+   ]},
+  {id:2,title:'G Major & Your First Change',week:'Week 1',desc:'Two chords = a real progression',
+   chords:['C','G'],
+   steps:[
+     {title:'Build G Major',text:'Thumb (1) on G, middle finger (3) on B, pinky (5) on D. Press all three. Notice how it sounds different from C — brighter, more "open."'},
+     {title:'C → G Transition',text:'Play C chord (4 beats) then G chord (4 beats). The goal: make the transition smooth with no gap. Tip: move your hand as one unit, don\'t lift fingers individually.'},
+     {title:'Back and Forth',text:'C (4 beats) → G (4 beats) → C (4 beats) → G (4 beats). Repeat for 2 minutes. Start slow (60 BPM) and gradually increase speed.'},
+     {title:'Add Left Hand',text:'Left hand plays C (single note) when right hand plays C chord, and G when right hand plays G chord. This is the foundation of every pop song.'},
+     {title:'Mini Song',text:'Play C-C-G-G repeating. Congratulations — this is the same chord pattern used in hundreds of songs. You\'re making music!',tip:'Record yourself on your phone. Compare it to a recording in a week — you\'ll be amazed at the progress.'},
+   ]},
+  {id:3,title:'Am & F — The Sad Chords',week:'Week 1',desc:'Minor chords add emotion',
+   chords:['Am','F'],
+   steps:[
+     {title:'Build A Minor',text:'Thumb on A, middle finger on C, pinky on E. A minor is like C major but starting from A — same white keys, different starting point. It sounds sadder, more reflective.'},
+     {title:'Build F Major',text:'Thumb on F, middle finger on A, pinky on C. F is trickier — your hand position shifts down. Practice finding it quickly.'},
+     {title:'The "Axis" Progression',text:'Am → F → C → G. This four-chord progression is used in literally hundreds of pop songs (No Woman No Cry, Let It Be, With or Without You, Someone Like You). Play each chord for 4 beats.'},
+     {title:'Loop It',text:'Play Am → F → C → G on repeat for 5 minutes. Start at 70 BPM. When comfortable, try singing or humming along — any melody will sound good over this progression.'},
+     {title:'You Can Play Songs Now',text:'With C, G, Am, and F, you can play the chords to Let It Be, Lean On Me, No Woman No Cry, and many more. You\'re 4 chords in and already dangerous.',tip:'Seriously — look up "4 chord songs" on YouTube. You\'ll recognize everything.'},
+   ]},
+  {id:4,title:'Dm — The Fifth Essential',week:'Week 2',desc:'Complete the beginner set',
+   chords:['Dm'],
+   steps:[
+     {title:'Build D Minor',text:'Thumb on D, middle finger on F, pinky on A. This chord works beautifully with Am and C. It has a melancholy, thoughtful quality.'},
+     {title:'Dm in Context',text:'Try: Dm → G → C. This is a ii-V-I progression — the most important movement in all of Western music. Jazz, pop, classical — it\'s everywhere.'},
+     {title:'Song Practice: Lean On Me',text:'The chords are C → Em → Dm → C (or C → F → C → G for the chorus). With your five chords, you can now play this entire song.'},
+     {title:'All 5 Chords Review',text:'Cycle through all five: C → G → Am → F → Dm. 4 beats each. Focus on smooth transitions — no pauses between chords.'},
+     {title:'Milestone Check',text:'You now know 5 major/minor chords and can play dozens of songs. This is a real achievement — most people who buy a keyboard never get this far.',tip:'Reward yourself. You\'ve built the foundation. Everything from here builds on these 5 shapes.'},
+   ]},
+  {id:5,title:'Em, D & E — Expand Your Range',week:'Week 3',desc:'Cover 90% of popular music',
+   chords:['Em','D','E'],
+   steps:[
+     {title:'E Minor',text:'Thumb on E, middle on G, pinky on B. Em is the easiest chord to play and sounds great. Try Em → C → G → D — this is the progression behind every campfire song ever.'},
+     {title:'D Major',text:'Thumb on D, middle on F#, pinky on A. Note: F# is a black key! Your first chord with a black key. The shape feels different.'},
+     {title:'E Major',text:'Thumb on E, middle on G#, pinky on B. G# is a black key too. E major sounds strong and assertive — it\'s the power chord of piano.'},
+     {title:'New Progressions',text:'Try: G → D → Em → C (most pop-rock songs). Or: E → A → B (12-bar blues base). You now have 8 chords covering ~90% of popular music.'},
+     {title:'Pick Your Song',text:'Choose a song from the Songs tab that uses your known chords. Learn it this week. Playing a complete song is the most motivating thing you can do.',tip:'Hallelujah by Leonard Cohen uses C, Am, F, G, and E — all chords you now know.'},
+   ]},
+  {id:6,title:'Melody Playing',week:'Month 2',desc:'Right hand melody, left hand chords',
+   chords:['C','G','Am','F'],
+   steps:[
+     {title:'Single-Note Melodies',text:'Put your right hand in C position (thumb on C through pinky on G). Play: C-D-E-C-D-E-G-G-E-D-C. That\'s the melody to "Mary Had a Little Lamb." Simple, but you\'re playing melody now.'},
+     {title:'Left Hand Holds the Chord',text:'Left hand plays and HOLDS a C chord (or just the root note C) while right hand plays the melody. The left hand is the anchor.'},
+     {title:'Coordinate Hands',text:'Play "Mary Had a Little Lamb" with the melody in the right and single bass notes in the left (C when it\'s a C section, G when it\'s G). This is the fundamental two-hand technique.'},
+     {title:'Try a Real Song Melody',text:'Pick a simple melody you know well. Figure it out by ear — start on C and move up/down until you find the right notes. Most pop melodies use only 5-7 different notes.'},
+     {title:'Combine with Chords',text:'Once you have a melody, add left-hand chords underneath. Start very slowly. Speed comes with repetition, not effort.',tip:'Learning by ear is a skill. It feels impossible at first and gets dramatically easier after 2-3 songs.'},
+   ]},
+  {id:7,title:'Chord Inversions',week:'Month 3',desc:'Same chords, smoother transitions',
+   chords:['C','F','Am','G'],
+   steps:[
+     {title:'What Are Inversions?',text:'C major is C-E-G. But you can also play E-G-C (1st inversion) or G-C-E (2nd inversion). Same notes, different order. The chord sounds the same but your hand moves LESS between chords.'},
+     {title:'C Inversions',text:'Root: C-E-G (thumb on C). 1st inv: E-G-C (thumb on E). 2nd inv: G-C-E (thumb on G). Play all three. Notice they all sound like C major.'},
+     {title:'Smooth Voice Leading',text:'Instead of jumping C (root) → F (root), try C (root position: C-E-G) → F (2nd inversion: C-F-A). Your thumb STAYS on C. Only two fingers move. Much smoother!'},
+     {title:'The Am→F→C→G with Inversions',text:'Am (root: A-C-E) → F (1st inv: A-C-F) → C (root: G-C-E) → G (root: G-B-D). Notice how close each chord is to the next. This is professional-sounding piano.'},
+     {title:'Practice All Keys',text:'Learn root, 1st, and 2nd inversions for your 8 known chords. This takes a week or two. After this, you\'ll sound dramatically better.',tip:'Inversions are the "secret" that separates beginners from intermediate players. This is the biggest single upgrade to your sound.'},
+   ]},
+  {id:8,title:'7th Chords & Colour',week:'Month 3',desc:'Add sophistication to your sound',
+   chords:['C7','G7','Am7','Dm7','Fmaj7'],
+   steps:[
+     {title:'What\'s a 7th Chord?',text:'Add a 4th note on top of a triad. C7 = C-E-G-Bb. It sounds richer, jazzier, more complex. 7th chords are what make music sound "grown up."'},
+     {title:'G7 → C Resolution',text:'Play G7 (G-B-D-F) then C. That pull from G7 to C is the strongest resolution in music. It\'s why songs end this way. Feel the tension and release.'},
+     {title:'Am7 & Dm7',text:'Am7 (A-C-E-G) and Dm7 (D-F-A-C) are smooth, mellow chords. Try: Dm7 → G7 → C. This is a jazz ii-V-I. You\'re playing jazz!'},
+     {title:'Fmaj7',text:'Fmaj7 (F-A-C-E) is one of the most beautiful chords in music. Try: Fmaj7 → G7 → Am7. This progression sounds sophisticated and emotional.'},
+     {title:'Upgrade Your Songs',text:'Take any song you know and replace some basic chords with 7ths. Am becomes Am7, G becomes G7, F becomes Fmaj7. Instant sophistication.',tip:'Don\'t overuse 7ths — sometimes the basic triad sounds better. Use your ear.'},
+   ]},
+  {id:9,title:'Broken Chords & Arpeggios',week:'Month 4',desc:'Make it sound like real piano',
+   chords:['C','Am','F','G'],
+   steps:[
+     {title:'What\'s a Broken Chord?',text:'Instead of playing C-E-G together, play them one at a time: C, then E, then G. This is an arpeggio. It creates movement and flow instead of block chords.'},
+     {title:'Basic Arpeggio Pattern',text:'Left hand plays: Root-5th-Root(octave up)-5th, repeating. For C: C-G-C-G. Right hand plays melody or chord on top. This is the foundation of ballad-style piano.'},
+     {title:'Alberti Bass',text:'The most famous broken chord pattern: C-G-E-G (low-high-mid-high). This pattern powered most of Mozart. Try it under a simple right-hand melody.'},
+     {title:'River Flows in You Style',text:'Play a gentle arpeggio: C-E-G-C(high)-G-E, flowing up and down. This style is what makes songs like "River Flows in You" and "Comptine" sound magical.'},
+     {title:'Combine with Songs',text:'Take any chord progression you know. Left hand plays arpeggiated chords, right hand plays melody. You now sound like a pianist, not just someone playing chords.',tip:'Start arpeggios very slowly. Speed creates the magic, but accuracy creates the speed. Metronome at 60 BPM.'},
+   ]},
+  {id:10,title:'Reading Music Basics',week:'Month 6',desc:'Notes on the page → notes on the keys',
+   chords:[],
+   steps:[
+     {title:'The Treble Clef Staff',text:'Five lines, four spaces. Lines from bottom: E-G-B-D-F ("Every Good Boy Does Fine"). Spaces: F-A-C-E (spells FACE). Middle C sits on a little line below the staff.'},
+     {title:'Rhythm Basics',text:'Whole note = 4 beats. Half note = 2 beats. Quarter note = 1 beat. Eighth note = half a beat. A bar in 4/4 time adds up to 4 beats total.'},
+     {title:'Read a Simple Piece',text:'Find a Level 1 sheet music piece (Für Elise simplified, or any beginner book). Don\'t try to play it — just READ it. Point to each note and name it. Reading and playing are separate skills at first.'},
+     {title:'Play What You Read',text:'Now play the piece, note by note, very slowly. It will feel painfully slow compared to playing by ear. That\'s normal. Sight-reading speed builds over months.'},
+     {title:'Keep It Supplementary',text:'You already play by ear and by chords. Music reading is a bonus skill that opens up classical repertoire and lets you learn songs from sheet music. Practice 5 minutes per session.',tip:'You don\'t NEED to read music to play piano well. Many professional musicians can\'t. But it\'s a useful tool in your toolkit.'},
+   ]},
+];
+
+const SONGS = [
+  {title:'Let It Be',artist:'Beatles',chords:['C','G','Am','F'],difficulty:'beginner',sections:[{name:'Verse',prog:['C','G','Am','F']},{name:'Chorus',prog:['Am','G','F','C']}]},
+  {title:'Lean On Me',artist:'Bill Withers',chords:['C','Em','Dm','G'],difficulty:'beginner',sections:[{name:'Verse',prog:['C','Em','Dm','C']},{name:'Chorus',prog:['C','F','C','G']}]},
+  {title:'No Woman No Cry',artist:'Bob Marley',chords:['C','G','Am','F'],difficulty:'beginner',sections:[{name:'Verse/Chorus',prog:['C','G','Am','F']}]},
+  {title:'Someone Like You',artist:'Adele',chords:['A','E','F#m','D'],difficulty:'beginner-plus',sections:[{name:'Verse',prog:['A','E','F#m','D']},{name:'Chorus',prog:['A','E','F#m','D']}]},
+  {title:'Hallelujah',artist:'Leonard Cohen',chords:['C','Am','F','G','E'],difficulty:'beginner-plus',sections:[{name:'Verse',prog:['C','Am','C','Am']},{name:'Chorus',prog:['F','Am','F','C','G','C']}]},
+  {title:'Perfect',artist:'Ed Sheeran',chords:['G','Em','C','D'],difficulty:'beginner',sections:[{name:'Verse',prog:['G','Em','C','D']},{name:'Chorus',prog:['G','Em','C','D']}]},
+  {title:'Viva La Vida',artist:'Coldplay',chords:['C','D','G','Em'],difficulty:'beginner',sections:[{name:'Main',prog:['C','D','G','Em']}]},
+  {title:'Stand By Me',artist:'Ben E. King',chords:['C','Am','F','G'],difficulty:'beginner',sections:[{name:'Verse',prog:['C','Am','F','G']}]},
+  {title:'Riptide',artist:'Vance Joy',chords:['Am','G','C','F'],difficulty:'beginner',sections:[{name:'Verse',prog:['Am','G','C']},{name:'Chorus',prog:['Am','G','C','F']}]},
+  {title:'Clocks',artist:'Coldplay',chords:['Eb','Bbm','Fm'],difficulty:'intermediate',sections:[{name:'Main Riff',prog:['Eb','Bbm','Fm']}]},
+  {title:'River Flows in You',artist:'Yiruma',chords:['A','E','F#m','D'],difficulty:'intermediate',sections:[{name:'Main',prog:['A','E','F#m','D']}]},
+  {title:'Bohemian Rhapsody',artist:'Queen',chords:['Bb','C','F','Dm','G','A','Eb'],difficulty:'advanced',sections:[{name:'Intro',prog:['Bb','C','F']},{name:'Verse',prog:['Bb','C','F','Dm']}]},
+];
+
+const KID_LESSONS = [
+  {emoji:'🐱',name:'The Cat Walk',desc:'Play 5 white keys in a row — meow!',notes:['C','D','E','F','G'],completed:false},
+  {emoji:'🐘',name:'Elephant Stomp',desc:'Play big low notes with your whole hand',notes:['C','E','G'],completed:false},
+  {emoji:'🐦',name:'Birdsong',desc:'Play high tinkling notes like a bird',notes:['E','G','A','B'],completed:false},
+  {emoji:'🐸',name:'Frog Jump',desc:'Jump between two notes back and forth',notes:['C','G'],completed:false},
+  {emoji:'🦁',name:'Lion\'s Roar',desc:'Play a big loud chord!',notes:['C','E','G'],completed:false},
+  {emoji:'🐬',name:'Dolphin Dive',desc:'Slide up and down the white keys',notes:['C','D','E','F','G','A','B'],completed:false},
+  {emoji:'🦋',name:'Butterfly Dance',desc:'Play gentle two-note pairs',notes:['C','E','D','F','E','G'],completed:false},
+  {emoji:'🐉',name:'Dragon Scales',desc:'Play the full C major scale!',notes:['C','D','E','F','G','A','B','C'],completed:false},
+];
+
+const STORAGE_KEY = 'piano-lessons-v1';
+
+let state = {
+  completedLessons: [],
+  currentChord: 'C',
+  bpm: 100,
+  beats: 4,
+  metronomeOn: false,
+  timerRunning: false,
+  timerSeconds: 0,
+  practiceLogs: [],
+  kidCompleted: [],
+  songFilter: 'all',
+};
+
+function load() {
+  try { const s = localStorage.getItem(STORAGE_KEY); if (s) Object.assign(state, JSON.parse(s)); } catch(e) {}
+}
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+load();
+
+function switchTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+  document.querySelectorAll('.tab-bar button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// --- LESSONS ---
+function renderLessons() {
+  const el = document.getElementById('lessonList');
+  let html = '';
+  LESSONS.forEach((l, i) => {
+    const done = state.completedLessons.includes(l.id);
+    const prev = i === 0 || state.completedLessons.includes(LESSONS[i-1].id);
+    const locked = !done && !prev;
+    const cls = done ? 'done' : (prev && !done ? 'current' : 'locked');
+    html += `<div class="lesson-item ${locked?'locked':''}" onclick="${locked?'':'openLesson('+l.id+')'}">
+      <div class="lesson-num ${cls}">${done?'✓':l.id}</div>
+      <div class="lesson-info">
+        <h4>${l.title}</h4>
+        <p>${l.week} · ${l.desc}</p>
+      </div>
+      ${l.chords.length ? '<div style="font-size:.7rem;color:var(--muted)">'+l.chords.join(' ')+'</div>' : ''}
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+function openLesson(id) {
+  const l = LESSONS.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('overlayTitle').textContent = l.title;
+  const done = state.completedLessons.includes(l.id);
+  let html = '';
+  if (l.chords.length) {
+    html += '<div class="chord-nav" style="margin-bottom:16px">';
+    l.chords.forEach(c => { html += `<button class="chord-btn" onclick="showChordInLesson('${c}')">${c}</button>`; });
+    html += '</div><div class="piano-container"><div class="piano" id="lessonPiano"></div></div>';
+  }
+  l.steps.forEach((s, i) => {
+    html += `<div class="lesson-step">
+      <h4>Step ${i+1}: ${s.title}</h4>
+      <p>${s.text}</p>
+      ${s.tip ? '<div class="tip">💡 '+s.tip+'</div>' : ''}
+    </div>`;
+  });
+  html += `<button class="complete-btn ${done?'done':'ready'}" onclick="completeLesson(${l.id})">${done?'✓ Completed':'Mark Complete'}</button>`;
+  document.getElementById('overlayContent').innerHTML = html;
+  document.getElementById('lessonOverlay').classList.add('active');
+  if (l.chords.length) {
+    buildPiano('lessonPiano');
+    highlightChord(l.chords[0], 'lessonPiano');
+  }
+}
+
+function showChordInLesson(name) {
+  highlightChord(name, 'lessonPiano');
+}
+
+function closeOverlay() {
+  document.getElementById('lessonOverlay').classList.remove('active');
+}
+
+function completeLesson(id) {
+  if (!state.completedLessons.includes(id)) state.completedLessons.push(id);
+  save(); renderLessons(); closeOverlay(); updateStats();
+}
+
+// --- PIANO ---
+function buildPiano(containerId) {
+  const container = document.getElementById(containerId);
+  const keys = [];
+  let whiteIndex = 0;
+  OCTAVES.forEach(oct => {
+    NOTE_NAMES.forEach((note, ni) => {
+      const isBlack = note.includes('#');
+      const fullName = note + oct;
+      if (!isBlack) {
+        keys.push({note, full: fullName, black: false, left: whiteIndex * 40});
+        whiteIndex++;
+      }
+    });
+  });
+  whiteIndex = 0;
+  const blackKeys = [];
+  OCTAVES.forEach(oct => {
+    NOTE_NAMES.forEach((note, ni) => {
+      const isBlack = note.includes('#');
+      if (isBlack) {
+        blackKeys.push({note, full: note + oct, black: true, left: whiteIndex * 40 - 13});
+      } else {
+        whiteIndex++;
+      }
+    });
+  });
+
+  let html = '';
+  keys.forEach(k => {
+    html += `<div class="white-key" data-note="${k.note}" data-full="${k.full}" style="width:40px"><span class="key-label">${k.note}</span></div>`;
+  });
+  blackKeys.forEach(k => {
+    html += `<div class="black-key" data-note="${k.note}" data-full="${k.full}" style="left:${k.left}px"></div>`;
+  });
+  container.innerHTML = html;
+  container.style.width = (keys.length * 40) + 'px';
+}
+
+function highlightChord(name, pianoId) {
+  const chord = CHORDS[name];
+  if (!chord) return;
+  const piano = document.getElementById(pianoId);
+  piano.querySelectorAll('.highlighted,.root').forEach(k => { k.classList.remove('highlighted','root'); });
+  const root = chord.notes[0];
+  piano.querySelectorAll('[data-note]').forEach(k => {
+    const n = k.dataset.note;
+    if (chord.notes.includes(n)) {
+      k.classList.add(n === root ? 'root' : 'highlighted');
+    }
+  });
+  if (pianoId === 'chordPiano') {
+    document.getElementById('chordName').textContent = name;
+    document.getElementById('chordNotes').textContent = chord.notes.join('  ');
+    document.getElementById('chordType').textContent = chord.type;
+  }
+}
+
+// --- CHORD LIBRARY ---
+function renderChordNav() {
+  const nav = document.getElementById('chordNav');
+  const groups = [['C','G','Am','F','Dm'],['Em','D','E','A'],['Bb','Eb','Fm','Bbm'],['C7','G7','Am7','Dm7','Fmaj7']];
+  let html = '';
+  groups.flat().forEach(c => {
+    html += `<button class="chord-btn ${c===state.currentChord?'active':''}" onclick="selectChord('${c}')">${c}</button>`;
+  });
+  nav.innerHTML = html;
+}
+
+function selectChord(name) {
+  state.currentChord = name;
+  highlightChord(name, 'chordPiano');
+  renderChordNav();
+}
+
+// --- SONGS ---
+function renderSongs() {
+  const el = document.getElementById('songList');
+  const filters = document.getElementById('songFilters');
+  const knownChords = getKnownChords();
+  const diffs = ['all','beginner','beginner-plus','intermediate','advanced'];
+  filters.innerHTML = diffs.map(d => `<button class="filter-btn ${state.songFilter===d?'active':''}" onclick="filterSongs('${d}')">${d==='all'?'All':d.replace('-',' ')}</button>`).join('');
+
+  const filtered = state.songFilter === 'all' ? SONGS : SONGS.filter(s => s.difficulty === state.songFilter);
+  el.innerHTML = filtered.map(s => {
+    const canPlay = s.chords.every(c => knownChords.includes(c));
+    return `<div class="song-card" onclick="openSong('${s.title}')">
+      <div class="song-diff ${s.difficulty}"></div>
+      <div class="song-info">
+        <h4>${s.title}</h4>
+        <div class="artist">${s.artist}</div>
+        <div class="song-chords">${s.chords.map(c => `<span class="song-chord-tag ${knownChords.includes(c)?'known':''}">${c}</span>`).join('')}</div>
+      </div>
+      <div class="song-status">${canPlay?'✅':'🔒'}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterSongs(f) { state.songFilter = f; renderSongs(); }
+
+function getKnownChords() {
+  const all = [];
+  LESSONS.forEach(l => { if (state.completedLessons.includes(l.id)) all.push(...l.chords); });
+  return [...new Set(all)];
+}
+
+function openSong(title) {
+  const s = SONGS.find(x => x.title === title);
+  if (!s) return;
+  document.getElementById('songOverlayTitle').textContent = s.title;
+  const knownChords = getKnownChords();
+  let html = `<div style="text-align:center;margin-bottom:16px">
+    <div style="color:var(--muted);font-size:.9rem">${s.artist}</div>
+    <div class="badge badge-${s.chords.every(c=>knownChords.includes(c))?'done':'locked'}" style="margin-top:8px">
+      ${s.chords.every(c=>knownChords.includes(c))?'Ready to play':'Learn more chords'}
+    </div>
+  </div>`;
+  s.sections.forEach(sec => {
+    html += `<div class="song-section"><h4>${sec.name}</h4><div class="progression-display">`;
+    sec.prog.forEach(c => {
+      html += `<div class="prog-chord ${knownChords.includes(c)?'known-chord':''}" onclick="selectChord('${c}');switchTab('chords',document.querySelectorAll('.tab-bar button')[1]);closeSongOverlay()">${c}</div>`;
+    });
+    html += '</div></div>';
+  });
+  html += `<div class="card" style="margin-top:16px">
+    <h4 style="margin-bottom:8px">How to Practice This Song</h4>
+    <ol style="font-size:.85rem;color:var(--muted);padding-left:20px;line-height:1.8">
+      <li>Learn each chord shape individually (tap a chord above to see it)</li>
+      <li>Practice the chord transitions slowly — 2 chords at a time</li>
+      <li>Play the full progression at 60 BPM with the metronome</li>
+      <li>Gradually increase tempo until it feels like the song</li>
+      <li>Try humming or singing the melody while playing chords</li>
+    </ol>
+  </div>`;
+  document.getElementById('songOverlayContent').innerHTML = html;
+  document.getElementById('songOverlay').classList.add('active');
+}
+
+function closeSongOverlay() {
+  document.getElementById('songOverlay').classList.remove('active');
+}
+
+// --- PRACTICE TIMER ---
+let timerInterval = null;
+function toggleTimer() {
+  if (state.timerRunning) {
+    clearInterval(timerInterval);
+    state.timerRunning = false;
+    if (state.timerSeconds >= 60) {
+      const mins = Math.floor(state.timerSeconds / 60);
+      state.practiceLogs.unshift({ date: new Date().toISOString(), minutes: mins });
+      if (state.practiceLogs.length > 30) state.practiceLogs.pop();
+      save();
+    }
+    document.getElementById('timerStartBtn').textContent = 'Start';
+    document.getElementById('timerStartBtn').className = 'timer-btn btn-start';
+    updateStats();
+    renderPracticeLog();
+  } else {
+    state.timerRunning = true;
+    document.getElementById('timerStartBtn').textContent = 'Stop';
+    document.getElementById('timerStartBtn').className = 'timer-btn btn-stop';
+    timerInterval = setInterval(() => {
+      state.timerSeconds++;
+      updateTimerDisplay();
+    }, 1000);
+  }
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  state.timerRunning = false;
+  state.timerSeconds = 0;
+  updateTimerDisplay();
+  document.getElementById('timerStartBtn').textContent = 'Start';
+  document.getElementById('timerStartBtn').className = 'timer-btn btn-start';
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(state.timerSeconds / 60);
+  const s = state.timerSeconds % 60;
+  document.getElementById('timerDisplay').textContent = String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+}
+
+function renderPracticeLog() {
+  const el = document.getElementById('practiceLog');
+  if (!state.practiceLogs.length) { el.innerHTML = '<div style="color:var(--muted);font-size:.85rem;text-align:center;padding:20px">No sessions yet. Start practicing!</div>'; return; }
+  el.innerHTML = state.practiceLogs.slice(0,10).map(l => {
+    const d = new Date(l.date);
+    return `<div class="log-entry"><span>${l.minutes} min</span><span class="log-date">${d.toLocaleDateString()}</span></div>`;
+  }).join('');
+}
+
+// --- METRONOME ---
+let metroCtx = null, metroInterval = null, currentBeat = 0;
+function toggleMetronome() {
+  if (state.metronomeOn) {
+    clearInterval(metroInterval);
+    state.metronomeOn = false;
+    document.getElementById('metroPlayBtn').innerHTML = '▶';
+    document.getElementById('metroPlayBtn').classList.remove('playing');
+    document.querySelectorAll('.beat-dot').forEach(d => d.classList.remove('active','accent-beat'));
+  } else {
+    if (!metroCtx) metroCtx = new (window.AudioContext || window.webkitAudioContext)();
+    state.metronomeOn = true;
+    currentBeat = 0;
+    document.getElementById('metroPlayBtn').innerHTML = '⏸';
+    document.getElementById('metroPlayBtn').classList.add('playing');
+    playBeat();
+    metroInterval = setInterval(playBeat, 60000 / state.bpm);
+  }
+}
+
+function playBeat() {
+  if (!metroCtx) return;
+  const osc = metroCtx.createOscillator();
+  const gain = metroCtx.createGain();
+  osc.connect(gain); gain.connect(metroCtx.destination);
+  osc.frequency.value = currentBeat === 0 ? 1000 : 700;
+  gain.gain.value = currentBeat === 0 ? 0.3 : 0.15;
+  gain.gain.exponentialRampToValueAtTime(0.001, metroCtx.currentTime + 0.1);
+  osc.start(metroCtx.currentTime);
+  osc.stop(metroCtx.currentTime + 0.1);
+
+  document.querySelectorAll('.beat-dot').forEach((d, i) => {
+    d.classList.remove('active','accent-beat');
+    if (i === currentBeat) d.classList.add(i === 0 ? 'accent-beat' : 'active');
+  });
+  currentBeat = (currentBeat + 1) % state.beats;
+}
+
+function setBpm(v) {
+  state.bpm = Math.max(40, Math.min(220, Math.round(v)));
+  document.getElementById('bpmDisplay').textContent = state.bpm;
+  document.getElementById('tempoSlider').value = state.bpm;
+  if (state.metronomeOn) {
+    clearInterval(metroInterval);
+    metroInterval = setInterval(playBeat, 60000 / state.bpm);
+  }
+}
+
+function setBeats(v) {
+  state.beats = parseInt(v);
+  currentBeat = 0;
+  renderBeatDots();
+}
+
+function renderBeatDots() {
+  document.getElementById('metroBeat').innerHTML = Array.from({length:state.beats}, () => '<div class="beat-dot"></div>').join('');
+}
+
+// --- KIDS ---
+function renderKids() {
+  const el = document.getElementById('kidLessons');
+  el.innerHTML = KID_LESSONS.map((k, i) => {
+    const done = state.kidCompleted.includes(i);
+    return `<div class="animal-card ${done?'completed':''}" onclick="toggleKidLesson(${i})">
+      <div class="animal-emoji">${k.emoji}</div>
+      <div class="animal-name">${k.name}</div>
+      <div class="animal-desc">${k.desc}</div>
+      <div class="stars">${done?'⭐⭐⭐':'☆☆☆'}</div>
+      <div style="font-size:.75rem;color:var(--muted);margin-top:4px">Notes: ${k.notes.join(' ')}</div>
+    </div>`;
+  }).join('');
+}
+
+function toggleKidLesson(i) {
+  if (state.kidCompleted.includes(i)) {
+    state.kidCompleted = state.kidCompleted.filter(x => x !== i);
+  } else {
+    state.kidCompleted.push(i);
+  }
+  save(); renderKids();
+}
+
+// --- STATS ---
+function updateStats() {
+  const today = new Date().toDateString();
+  const todayMins = state.practiceLogs.filter(l => new Date(l.date).toDateString() === today).reduce((a, l) => a + l.minutes, 0);
+  const totalMins = state.practiceLogs.reduce((a, l) => a + l.minutes, 0);
+  const songCount = SONGS.filter(s => s.chords.every(c => getKnownChords().includes(c))).length;
+  document.getElementById('statToday').textContent = todayMins;
+  document.getElementById('statTotal').textContent = totalMins;
+  document.getElementById('statSongs').textContent = songCount;
+
+  // Streak
+  let streak = 0;
+  const dates = [...new Set(state.practiceLogs.map(l => new Date(l.date).toDateString()))];
+  const d = new Date(); d.setHours(0,0,0,0);
+  while (dates.includes(d.toDateString())) { streak++; d.setDate(d.getDate()-1); }
+  document.getElementById('streakCount').textContent = streak;
+}
+
+// --- INIT ---
+function init() {
+  buildPiano('chordPiano');
+  highlightChord(state.currentChord, 'chordPiano');
+  renderChordNav();
+  renderLessons();
+  renderSongs();
+  renderBeatDots();
+  renderPracticeLog();
+  renderKids();
+  updateTimerDisplay();
+  updateStats();
+  document.getElementById('tempoSlider').value = state.bpm;
+  document.getElementById('bpmDisplay').textContent = state.bpm;
+  document.getElementById('beatSelect').value = state.beats;
+}
+init();
+</script>
+</body>
+</html>
